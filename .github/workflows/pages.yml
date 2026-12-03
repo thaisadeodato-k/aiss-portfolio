@@ -1,0 +1,45 @@
+# Publishes the AISS portfolio on GitHub Pages.
+# The São Paulo in Layers map data (over 100 MB) is not kept in Git: it is copied
+# once, at publish time, from the "dados" release of thaisadeodato-k/camadas-sp.
+# Runs only when started by hand, so the published version never changes by itself.
+name: Publish portfolio
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Assemble the site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site
+          cp -r index.html img fonts maps site/
+          mkdir -p site/maps/layers/tiles
+          gh release download dados --repo thaisadeodato-k/camadas-sp --dir site/maps/layers --pattern '*.json'
+          gh release download dados --repo thaisadeodato-k/camadas-sp --dir site/maps/layers/tiles --pattern 'edificacoes.pmtiles'
+          touch site/.nojekyll
+          du -sh site; ls -la site site/maps/layers site/maps/layers/tiles
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
